@@ -1,0 +1,77 @@
+# canary_config.yaml
+# Default configuration for Canary.
+# Copy to canary_config.local.yaml and override as needed.
+
+graph:
+  backend: networkx             # 'networkx' (dev) | 'neo4j' (production)
+  uri: bolt://localhost:7687    # Neo4j connection URI
+  database: canary
+  username: neo4j
+  # password: set via CANARY_NEO4J_PASSWORD environment variable
+
+detection:
+  csd:
+    window_size: 20             # Rolling window size for CSD (weeks)
+    ar1_tau_threshold: 0.30     # Kendall's tau threshold for AR(1) trend
+    var_tau_threshold: 0.20     # Kendall's tau threshold for variance trend
+    p_value_threshold: 0.05
+
+  transfer_entropy:
+    lag: 1
+    n_bins: 10
+    ie_ratio_threshold: 2.0     # Internal/external TE ratio for DS detection
+
+  power_law:
+    tail_percentile: 95.0
+    tail_excess_threshold: 1.5
+    min_samples: 50
+
+  multi_resolution:
+    resolutions: ["1h", "1D", "7D", "30D", "90D"]
+    consensus_threshold: 2      # Methods agreeing to flag anomaly
+    emergence_threshold: 3      # Resolutions required for emergence_candidate
+
+scoring:
+  alert_thresholds:
+    CRITICAL: 0.82
+    HIGH: 0.67
+    MODERATE: 0.48
+    WATCH: 0.30
+
+ingestion:
+  arxiv:
+    categories:
+      - cs.AI
+      - cs.LG
+      - cs.CL
+      - quant-ph
+      - cond-mat.mtrl-sci
+      - q-bio.BM
+      - q-bio.GN
+      - eess.SP
+      - stat.ML
+    lookback_days: 30
+    update_frequency: hourly
+
+  nih_reporter:
+    lookback_days: 90
+    update_frequency: weekly
+
+  uspto:
+    lookback_days: 30
+    update_frequency: weekly
+
+  gdelt:
+    update_frequency: "15min"
+
+domains:
+  enabled:
+    - scientific_emergence
+    - fraud_detection
+    - economic_dislocation
+    - geopolitical_collective
+    - public_health
+
+logging:
+  level: INFO
+  format: "{time:YYYY-MM-DD HH:mm:ss} | {level} | {message}"

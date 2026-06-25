@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+*.egg
+
+# Virtual environments
+.env
+.venv
+venv/
+ENV/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+*.xml
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb_metadata
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Secrets and config
+.env.local
+config/local.yaml
+*.key
+*.pem
+
+# Data (raw data files not committed — use DVC or similar)
+data/raw/
+data/cache/
+outputs/
+
+# Neo4j
+neo4j/data/
+neo4j/logs/
+
+# OS
+.DS_Store
+Thumbs.db
