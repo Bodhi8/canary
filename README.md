@@ -60,53 +60,61 @@ The theoretical foundation is physics. The phenomena Canary monitors — fraud n
 ## Quickstart
 
 ```bash
-pip install canary-emergence
+pip install "canary-emergence[detect] @ git+https://github.com/Bodhi8/canary"
+python examples/quickstart.py      # from a checkout; runs offline in a few seconds
 ```
 
 ```python
-from canary.ingest import ArxivStream, NIHReporterStream
-from canary.graph import KnowledgeGraph
+import numpy as np, pandas as pd
 from canary.detection import PhysicsSignalDetector
-from canary.scoring import UniversalEmergenceScorer
+from canary.scoring import EmergenceSignals, UniversalEmergenceScorer
 
-# Build a knowledge graph from arXiv + NIH grants
-graph = KnowledgeGraph()
-graph.ingest(ArxivStream(categories=['cs.AI', 'q-bio'], lookback_days=90))
-graph.ingest(NIHReporterStream(lookback_days=90))
+# A series drifting toward a tipping point, and event sizes with a heavy tail
+series = pd.Series(my_values, index=my_hourly_timestamps)
+physics = PhysicsSignalDetector().compute(timeseries=series, event_magnitudes=my_event_sizes)
 
-# Detect emerging clusters
-detector = PhysicsSignalDetector()
-clusters = graph.get_clusters(min_size=5, emerging_only=True)
-
-scorer = UniversalEmergenceScorer(domain='scientific_emergence')
-for cluster in clusters:
-    signals = detector.compute(cluster)
-    result = scorer.compute_eq(signals)
-    if result['alert_tier'] in ['HIGH', 'CRITICAL']:
-        print(f"[{result['alert_tier']}] EQ={result['emergence_quotient']:.3f}")
-        print(f"  Topic: {cluster.top_terms[:5]}")
-        print(f"  Physics: {result['physics_mechanism']}")
+signals = EmergenceSignals(physics_signal_score=physics.physics_signal_score,
+                           internal_density_delta=0.7, cross_domain_bridge=0.1,
+                           topology_match_score=0.6)
+result = UniversalEmergenceScorer(domain="fraud_detection").compute_eq(signals)
+print(result.emergence_quotient, result.alert_tier.value, result.dominant_signals)
 ```
+
+`examples/quickstart.py` is the complete, runnable version on synthetic data.
+
+### Status
+
+The physics detectors (critical slowing down, transfer entropy, power-law deviation,
+multi-resolution anomalies) and the Emergence Quotient scorer are implemented and tested.
+The live ingestion streams are implemented. Knowledge-graph clustering
+(`KnowledgeGraph.get_clusters`) and the Neo4j backend are not implemented yet; see issues
+#8 and #9.
 
 ---
 
 ## Installation
 
-### From PyPI (stable)
+Canary is not on PyPI yet. Install from GitHub:
+
 ```bash
-pip install canary-emergence
+pip install "git+https://github.com/Bodhi8/canary"                       # core
+pip install "canary-emergence[detect,ingest] @ git+https://github.com/Bodhi8/canary"
 ```
 
-### From source (development)
+| Extra | Adds | Use it for |
+|---|---|---|
+| `detect` | ruptures, powerlaw | Better change-point and power-law fits (detectors fall back without them) |
+| `ingest` | httpx, feedparser | Live arXiv, NIH RePORTER and other streams |
+| `notebooks` | Jupyter, matplotlib, plotly | The example notebooks |
+| `dev` | pytest, ruff, mypy | Running the tests |
+
+From a checkout:
+
 ```bash
 git clone https://github.com/Bodhi8/canary
 cd canary
-pip install -e ".[dev]"
-```
-
-### With all optional dependencies
-```bash
-pip install canary-emergence[full]
+pip install -e ".[detect,ingest,dev]"
+pytest
 ```
 
 ---

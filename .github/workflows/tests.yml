@@ -1,0 +1,30 @@
+name: tests
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.10", "3.11", "3.12", "3.13"]
+        extras: ["detect,ingest,dev"]
+        include:
+          # The core install, without the optional fitting libraries, must also pass.
+          - os: ubuntu-latest
+            python: "3.12"
+            extras: "ingest,dev"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -e ".[${{ matrix.extras }}]"
+      - run: python -m pytest -q
+      - run: python examples/quickstart.py

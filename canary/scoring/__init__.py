@@ -141,6 +141,13 @@ class UniversalEmergenceScorer:
         },
     }
 
+    # Signals that count against emergence in a domain: the scorer uses
+    # 1 - value for them. Fraud rings stay inside their own network rather than
+    # bridging to others, so a high cross-domain bridge is evidence against a ring.
+    INVERTED_SIGNALS: dict[str, frozenset[str]] = {
+        "fraud_detection": frozenset({"cross_domain_bridge"}),
+    }
+
     ALERT_THRESHOLDS: dict[str, float] = {
         "CRITICAL":   0.82,
         "HIGH":       0.67,
@@ -188,6 +195,8 @@ class UniversalEmergenceScorer:
 
         for signal_name, base_weight in self.BASE_WEIGHTS.items():
             value = signal_values.get(signal_name, 0.0)
+            if signal_name in self.INVERTED_SIGNALS.get(self.domain, ()):
+                value = 1.0 - value
             calibration_mult = self.calibration.get(signal_name, 1.0)
             adjusted_weight = base_weight * calibration_mult
             contribution = adjusted_weight * value

@@ -121,25 +121,34 @@ class MultiResolutionAnomalyDetector:
         n = len(values)
         recent_n = min(4, n // 4)
 
-        # Method 1: Rolling z-score
+        # Method 1: z-score of the recent points against a baseline window that
+        # ends just before them, so a sustained shift cannot hide inside its own
+        # baseline.
         window = min(12, n // 3)
-        rolling_mean = pd.Series(values).rolling(window).mean().values
-        rolling_std = pd.Series(values).rolling(window).std().values
-        z_scores = np.where(
-            rolling_std > 0,
-            (values - rolling_mean) / rolling_std,
-            0.0
+        baseline = values[-(recent_n + window):-recent_n]
+        base_std = float(np.std(baseline, ddof=1)) if len(baseline) > 1 else 0.0
+        recent_z = (
+            (values[-recent_n:] - float(np.mean(baseline))) / base_std
+            if base_std > 0 else np.zeros(recent_n)
         )
-        stat_anomaly = bool(np.abs(z_scores[-recent_n:]).max() > 3.0)
+        z_max = float(np.abs(recent_z).max())
+        stat_anomaly = bool(z_max > 3.0)
 
         # Method 2: Change point detection (PELT)
         recent_breakpoint = False
         try:
             import ruptures as rpt
-            algo = rpt.Pelt(model="rbf", min_size=3).fit(values)
-            breakpoints = algo.predict(pen=10)
-            if breakpoints and breakpoints[-1] != n:
-                recent_breakpoint = (n - breakpoints[-1]) < recent_n + 1
+            # Mean-shift change points with a BIC-style penalty from a robust
+            # noise estimate. jump=1 lets a change land on any index (the
+            # ruptures default of 5 snaps it to multiples of 5).
+            sigma = np.median(np.abs(np.diff(values))) / (0.6745 * np.sqrt(2))
+            pen = max(2.0 * sigma**2 * np.log(n), 1e-8)
+            algo = rpt.Pelt(model="l2", min_size=2, jump=1).fit(values)
+            # ruptures always ends the list with n; the real change points
+            # are the ones before it.
+            changes = [b for b in algo.predict(pen=pen) if b < n]
+            if changes:
+                recent_breakpoint = (n - changes[-1]) < recent_n + 1
         except ImportError:
             # Fallback: simple variance change detection
             if n >= 20:
@@ -169,9 +178,9 @@ class MultiResolutionAnomalyDetector:
         consensus = method_votes >= self.consensus_threshold
 
         return {
-            "anomaly_detected": consensus,
-            "method_votes": method_votes,
-            "z_score_max_recent": float(np.abs(z_scores[-recent_n:]).max()),
+            "anomaly_detected": bool(consensus),
+            "method_votes": int(method_votes),
+            "z_score_max_recent": z_max,
             "change_point_recent": recent_breakpoint,
             "isolation_anomaly": iso_anomaly,
         }
