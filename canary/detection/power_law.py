@@ -85,8 +85,17 @@ class PowerLawDeviationDetector:
 
             # Theoretical tail probability under fitted power law
             threshold = np.percentile(values, self.tail_percentile)
-            theoretical_tail = float(fit.power_law.sf(threshold))
+            # powerlaw's ccdf is conditional on x >= xmin; scale it by the share
+            # of values in the fitted tail to compare with the empirical tail.
+            # Below xmin the fitted law says nothing, so there is no excess.
             empirical_tail = float(np.mean(values > threshold))
+            if threshold >= xmin:
+                share_in_tail = float(np.mean(values >= xmin))
+                theoretical_tail = share_in_tail * float(
+                    fit.power_law.ccdf(np.array([threshold]))[0]
+                )
+            else:
+                theoretical_tail = empirical_tail
 
             tail_excess = empirical_tail / max(theoretical_tail, 1e-6)
             fit_quality = 'good' if fit.sigma < 0.3 else 'marginal'

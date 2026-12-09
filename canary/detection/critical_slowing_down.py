@@ -155,6 +155,6 @@ class CriticalSlowingDownDetector:
             variance_trend=float(var_tau),
             variance_current=float(var_arr[-1]),
             variance_p_value=float(var_p),
-            critical_slowing_down_detected=csd_detected,
+            critical_slowing_down_detected=bool(csd_detected),
             confidence=confidence,
         )
